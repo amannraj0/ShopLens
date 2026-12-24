@@ -5,7 +5,7 @@
 [![SQL](https://img.shields.io/badge/SQL-DuckDB%20%7C%20PostgreSQL-336791)](sql/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A full analytics case study on **99,441 real orders** from Olist, Brazil's largest department-store marketplace.
+A full analytics case study on **99,441 real orders** from Olist, a Brazilian marketplace that connects small shops to the big online stores.
 It answers one business question: **where are we losing customers, and what should we do about it?**
 
 **[Live dashboard](https://amannraj0.github.io/ShopLens/)** · **[2-page insights memo (PDF)](reports/insights-memo.pdf)** · **[Notebook](notebooks/analysis.ipynb)** · **[20 SQL queries](sql/)**
