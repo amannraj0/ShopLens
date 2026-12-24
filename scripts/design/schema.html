@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#191919; --dim:#666; --line:#c2c2c2; --raw:#f4f4f4; --stg:#e8f1fd; --mart:#257de0; --card:#fff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Inter", system-ui, sans-serif; background: #fff; color: var(--ink); width: 1600px; padding: 48px 56px; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+  .sub { color: var(--dim); font-size: 17px; margin-top: 6px; }
+  .flow { display: grid; grid-template-columns: 290px 60px 320px 60px 1fr; align-items: start; margin-top: 34px; }
+  .col h2 { font-size: 15px; font-weight: 700; color: var(--dim); margin-bottom: 12px; }
+  .col h2 b { color: var(--ink); }
+  .t { background: var(--card); border: 1px solid #d9d9d9; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  .t .n { font-weight: 700; font-size: 15px; font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .t .d { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .raw .t { background: var(--raw); }
+  .stg .t { background: var(--stg); border-color: #b6d5f8; }
+  .arrow { display: flex; align-items: center; justify-content: center; height: 100%; padding-top: 160px; }
+  .arrow svg { width: 44px; }
+  .star { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .m { border: 2px solid var(--mart); border-radius: 12px; padding: 12px 16px; background: #fff; }
+  .m.fact { background: #257de0; color: #fff; border-color: #257de0; }
+  .m .n { font-weight: 800; font-size: 17px; font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .m .g { font-size: 13px; opacity: .8; margin: 2px 0 8px; }
+  .m ul { list-style: none; padding: 0; font-size: 13.5px; font-family: "JetBrains Mono", ui-monospace, monospace; line-height: 1.55; }
+  .m li span { opacity: .65; }
+  .m li.k::before { content: "PK "; font-weight: 700; color: #f47230; }
+  .m.fact li.k::before { color: #ffd2b8; }
+  .m li.f::before { content: "FK "; font-weight: 700; opacity: .7; }
+  .wide { grid-column: span 2; }
+  .foot { margin-top: 26px; color: var(--dim); font-size: 15px; display: flex; gap: 28px; }
+  .foot b { color: var(--ink); }
+  .q { margin-top: 18px; border-top: 1px solid #e7e7e7; padding-top: 16px; font-size: 15px; color: var(--dim); }
+</style></head>
+<body>
+  <h1>ShopLens data model</h1>
+  <p class="sub">Olist CSVs → typed raw tables → cleaned staging views → a star schema that all 20 analysis queries read. The same SQL runs on DuckDB and PostgreSQL.</p>
+  <div class="flow">
+    <div class="col raw">
+      <h2><b>Raw</b> · sql/00_raw_schema.sql</h2>
+      <div class="t"><div class="n">raw_orders</div><div class="d">99,441 rows · status + 5 timestamps</div></div>
+      <div class="t"><div class="n">raw_order_items</div><div class="d">112,650 · price, freight, seller</div></div>
+      <div class="t"><div class="n">raw_order_payments</div><div class="d">103,886 · type, instalments</div></div>
+      <div class="t"><div class="n">raw_order_reviews</div><div class="d">99,224 · 1–5 score, comment</div></div>
+      <div class="t"><div class="n">raw_customers</div><div class="d">99,441 · per-order id → unique shopper</div></div>
+      <div class="t"><div class="n">raw_sellers</div><div class="d">3,095 · city, state</div></div>
+      <div class="t"><div class="n">raw_products</div><div class="d">32,951 · category, size</div></div>
+      <div class="t"><div class="n">raw_category_translation</div><div class="d">71 · Portuguese → English</div></div>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10h36M30 3l8 7-8 7" fill="none" stroke="#9c9c9c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="col stg">
+      <h2><b>Staging</b> · sql/01_staging.sql</h2>
+      <div class="t"><div class="n">params</div><div class="d">window Jan 2017 – Aug 2018 · snapshot 2018-09-01</div></div>
+      <div class="t"><div class="n">stg_orders</div><div class="d">order → real shopper (customer_unique_id), validity flag, delivery and delay days</div></div>
+      <div class="t"><div class="n">stg_order_items</div><div class="d">English category, 2 missing translations mapped, 610 uncategorised → "unknown"</div></div>
+      <div class="t"><div class="n">stg_reviews</div><div class="d">one review per order: latest of 547 edited reviews wins (ROW_NUMBER)</div></div>
+      <div class="t"><div class="n">stg_payments</div><div class="d">one row per order: total, main method, max instalments</div></div>
+    </div>
+    <div class="arrow"><svg viewBox="0 0 44 20"><path d="M2 10h36M30 3l8 7-8 7" fill="none" stroke="#9c9c9c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="col">
+      <h2><b>Star schema</b> · sql/02_marts.sql, sql/03_rfm.sql</h2>
+      <div class="star">
+        <div class="m fact wide">
+          <div class="n">fct_orders</div><div class="g">one row per order · 99,441</div>
+          <ul style="columns:2">
+            <li class="k">order_id</li><li class="f">customer_unique_id</li><li>customer_state</li><li>order_status, <span>is_valid</span></li>
+            <li>purchased_at, <span>purchase_month</span></li><li>delivery_days, delay_days, <span>is_late</span></li>
+            <li>items, sellers, gmv</li><li>payment_type, installments</li><li>review_score</li><li>order_seq <span>(ROW_NUMBER)</span></li>
+          </ul>
+        </div>
+        <div class="m">
+          <div class="n">fct_order_items</div><div class="g">one row per item · 112,650</div>
+          <ul><li class="k">order_id, order_item_id</li><li class="f">seller_id</li><li>product_id, category</li><li>price, freight_value</li></ul>
+        </div>
+        <div class="m">
+          <div class="n">dim_customers</div><div class="g">one row per shopper · 94,990</div>
+          <ul><li class="k">customer_unique_id</li><li>cohort_month</li><li>first/last order, orders</li><li>revenue, state</li></ul>
+        </div>
+        <div class="m">
+          <div class="n">dim_sellers</div><div class="g">one row per seller · 3,095</div>
+          <ul><li class="k">seller_id</li><li>seller_city, seller_state</li></ul>
+        </div>
+        <div class="m">
+          <div class="n">mart_rfm</div><div class="g">one row per shopper · 94,990</div>
+          <ul><li class="k">customer_unique_id</li><li>recency_days, frequency, monetary</li><li>r_score, m_score <span>(NTILE 5)</span></li><li>f_tier, segment</li></ul>
+        </div>
+      </div>
+      <p class="q">20 analysis queries in sql/analysis read only these tables: KPIs, growth, cohorts, repeat timing, RFM, CLV, funnel, delivery vs reviews, states, sellers, Pareto, categories, payments, baskets, timing and data-quality checks.</p>
+    </div>
+  </div>
+</body></html>

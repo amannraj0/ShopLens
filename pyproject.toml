@@ -1,0 +1,23 @@
+[project]
+name = "shoplens"
+version = "1.0.0"
+description = "E-commerce growth analytics on the Olist dataset: cohorts, RFM, funnel and delivery, in SQL on DuckDB and PostgreSQL"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Aman Raj" }]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E731"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# HTML templates and notebook cell sources are long strings by nature
+"scripts/build_memo.py" = ["E501"]
+"scripts/build_notebook.py" = ["E501"]
+"notebooks/*.ipynb" = ["E501", "E701", "E702", "B905"]

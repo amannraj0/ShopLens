@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopLens · Olist e-commerce growth dashboard</title>
+<meta name="description" content="Retention, RFM segments, order funnel and delivery analysis on ~100k real Olist orders. SQL on DuckDB and PostgreSQL.">
+<meta property="og:title" content="ShopLens · where an e-commerce marketplace loses its customers">
+<meta property="og:description" content="97% of shoppers never order twice. Cohorts, RFM, funnel and delivery analysis on 99,441 real Olist orders.">
+<meta property="og:image" content="https://amannraj0.github.io/ShopLens/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/plotly-cartesian.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.5 12.5v-2M10.5 12.5V8M13.5 12.5v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>ShopLens</a>
+  <nav aria-label="Sections">
+    <a href="#overview">Overview</a><a href="#retention">Retention</a><a href="#funnel">Funnel</a><a href="#delivery">Delivery</a><a href="#segments">Segments</a><a href="#sellers">Sellers</a>
+  </nav>
+  <div class="top-actions">
+    <a href="reports/insights-memo.pdf">Memo (PDF)</a>
+    <a href="https://github.com/amannraj0/ShopLens">Code</a>
+    <button type="button" id="theme" aria-label="Switch colour theme">Theme</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="hero-h">
+    <p class="kicker">Olist marketplace, Brazil · 99,441 orders · Jan 2017 – Aug 2018</p>
+    <h1 id="hero-h">Olist's monthly sales grew eightfold in a year, then stalled. Almost nobody comes back.</h1>
+    <div class="hero-row">
+      <div class="hero-fig">
+        <span class="hero-n" data-k="repeat_customer_pct">–</span>
+        <span class="hero-l">of shoppers ever placed a second order</span>
+      </div>
+      <ul class="hero-points">
+        <li><b>Happy isn't enough.</b> 74% of orders arrive on time and get 4–5 stars, yet only 3.3% of those customers buy again.</li>
+        <li><b>Late parcels wreck reviews.</b> Average score falls from 4.2 to 2.1 once a parcel is 4–7 days late; 1-star reviews jump from 7% to 59%.</li>
+        <li><b>Broken promises hurt more than slow ones.</b> Amazonas waits 26 days on average yet reviews 4.2, because only 2.8% of its parcels arrive later than promised.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="overview" class="band" aria-labelledby="ov-h">
+    <div class="band-head">
+      <h2 id="ov-h">Overview</h2>
+      <label class="filter">State <select id="state" aria-describedby="state-note"><option value="ALL">All 27 states</option></select></label>
+      <p id="state-note" class="note">The state filter changes this section only.</p>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid two">
+      <article class="card wide">
+        <h3>Monthly GMV</h3>
+        <p class="take" id="gmv-take"></p>
+        <div class="chart" id="c-gmv" role="img" aria-label="Line chart of monthly GMV"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-gmv"></div></details>
+      </article>
+    </div>
+  </section>
+
+  <section id="retention" class="band" aria-labelledby="ret-h">
+    <div class="band-head"><h2 id="ret-h">Retention</h2></div>
+    <div class="grid two">
+      <article class="card wide">
+        <h3>Cohort retention: share of each month's new shoppers who ordered again, by month since first order</h3>
+        <p class="take">No cohort ever brings back more than 0.7% of its shoppers in any later month. Month 0 (100%) is left out so the scale shows the real range.</p>
+        <div class="chart tall" id="c-cohort" role="img" aria-label="Heatmap of cohort retention"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-cohort"></div></details>
+      </article>
+      <article class="card">
+        <h3>Share of GMV from returning shoppers</h3>
+        <p class="take">Returning shoppers bring in 1–4% of revenue in any month. Growth is almost entirely paid for by new customers.</p>
+        <div class="chart" id="c-returning" role="img" aria-label="Line chart of returning-customer GMV share"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-returning"></div></details>
+      </article>
+      <article class="card">
+        <h3>When the second order comes</h3>
+        <p class="take" id="timing-take"></p>
+        <div class="facts" id="timing"></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="funnel" class="band" aria-labelledby="fun-h">
+    <div class="band-head"><h2 id="fun-h">Order funnel</h2></div>
+    <article class="card wide">
+      <h3>From checkout to a returning customer</h3>
+      <p class="take">Operations hold up: 90% of orders are delivered on time. The leak is the last step: happy customers don't come back.</p>
+      <div class="chart" id="c-funnel" role="img" aria-label="Funnel bar chart"></div>
+      <details><summary>Show the table</summary><div class="tbl" id="t-funnel"></div></details>
+    </article>
+  </section>
+
+  <section id="delivery" class="band" aria-labelledby="del-h">
+    <div class="band-head"><h2 id="del-h">Delivery and reviews</h2></div>
+    <div class="grid two">
+      <article class="card">
+        <h3>Average review by delivery timing</h3>
+        <p class="take">Arriving early earns little extra. Arriving late costs a lot, and quickly.</p>
+        <div class="chart" id="c-delay" role="img" aria-label="Column chart of average review by delivery delay"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-delay"></div></details>
+      </article>
+      <article class="card">
+        <h3>Share of 1-star reviews</h3>
+        <p class="take">One day late and a quarter of reviews are 1-star; four days late and it's well over half.</p>
+        <div class="chart" id="c-onestar" role="img" aria-label="Column chart of one-star review share"></div>
+      </article>
+      <article class="card">
+        <h3>Delivery time by customer state</h3>
+        <p class="take">Northern states wait up to 3.4× longer than São Paulo.</p>
+        <div class="chart tall" id="c-states" role="img" aria-label="Bar chart of average delivery days by state"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-states"></div></details>
+      </article>
+      <article class="card">
+        <h3>What reviews follow: late rate, not wait</h3>
+        <p class="take">Across states, review score tracks the share of parcels that miss their promised date (r = −0.86) far more closely than the delivery time itself (r = −0.52). Dot size = orders.</p>
+        <div class="chart tall" id="c-late-review" role="img" aria-label="Scatter of late rate against average review by state"></div>
+      </article>
+      <article class="card wide">
+        <h3>Does a late first order stop people coming back?</h3>
+        <p class="take" id="late-take"></p>
+        <div class="facts" id="late-facts"></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="segments" class="band" aria-labelledby="seg-h">
+    <div class="band-head"><h2 id="seg-h">RFM segments and lifetime value</h2></div>
+    <div class="grid two">
+      <article class="card">
+        <h3>Share of customers vs share of revenue</h3>
+        <p class="take">"Promising" and "At risk" are 24% of shoppers but 50% of revenue: the two groups worth a win-back budget.</p>
+        <div class="chart" id="c-rfm" role="img" aria-label="Bar chart of segment shares"></div>
+        <details><summary>Show the table</summary><div class="tbl" id="t-rfm"></div></details>
+      </article>
+      <article class="card">
+        <h3>Expected value over the next 12 months</h3>
+        <p class="take">CLV = average order value × the measured chance of another order within a year.</p>
+        <div class="tbl open" id="t-clv"></div>
+        <p class="fine">Repeat chance is measured on shoppers whose first order was in Jan–Aug 2017, so each had a full year to return.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="sellers" class="band" aria-labelledby="sel-h">
+    <div class="band-head"><h2 id="sel-h">Sellers and categories</h2></div>
+    <div class="grid two">
+      <article class="card">
+        <h3>Seller concentration (Pareto)</h3>
+        <p class="take" id="pareto-take"></p>
+        <div class="chart" id="c-pareto" role="img" aria-label="Cumulative GMV share by seller rank"></div>
+      </article>
+      <article class="card">
+        <h3>When people shop</h3>
+        <p class="take">Orders hold steady from 10 a.m. to 10 p.m. on weekdays and dip on Saturdays.</p>
+        <div class="chart" id="c-hours" role="img" aria-label="Heatmap of orders by weekday and hour"></div>
+      </article>
+      <article class="card wide">
+        <h3>Seller scorecard: top 40 sellers by GMV</h3>
+        <p class="take">Sellers with 30+ orders, scored on reviews (50%), punctuality (30%) and size (20%).</p>
+        <div class="tbl open scroll" id="t-sellers"></div>
+      </article>
+      <article class="card wide">
+        <h3>Top 15 categories</h3>
+        <p class="take">Growth is year-on-year, Jan–Aug 2018 against Jan–Aug 2017.</p>
+        <div class="tbl open scroll" id="t-cats"></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="band method" aria-labelledby="m-h">
+    <h2 id="m-h">How this was built</h2>
+    <p>The Olist CSVs load into typed tables, then cleaned staging views, then a star schema. The page draws on <b>20 documented SQL queries</b> (CTEs, LAG/LEAD, NTILE, ROW_NUMBER, running sums, percentiles). Every query runs unchanged on DuckDB and PostgreSQL, and CI checks that both engines return identical results. GMV = item price + freight on orders that weren't canceled. A "shopper" is Olist's <code>customer_unique_id</code>, because the plain customer id changes with every order.</p>
+    <p class="fine">Data: <a href="https://github.com/olist/work-at-olist-data">Olist public e-commerce dataset</a> (MIT licence; also on <a href="https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce">Kaggle</a>). Built by <a href="https://amannraj.netlify.app">Aman Raj</a>. <span id="built"></span></p>
+  </section>
+</main>
+</body>
+</html>

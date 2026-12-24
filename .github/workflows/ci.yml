@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (sample data, DuckDB + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shoplens
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shoplens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pytest==9.1.1 ruff==0.17.6
+      - run: ruff check .
+      - run: pytest -q
+
+  full-data:
+    name: Full dataset, both engines, results reproducible
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shoplens
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shoplens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pytest==9.1.1
+      - name: Download the Olist data
+        run: python scripts/get_data.py
+      - name: Build and run on DuckDB
+        run: python -m shoplens.warehouse && python -m shoplens.run
+      - name: Committed results match a fresh run
+        run: git diff --exit-code -- results/
+      - name: Build and run on PostgreSQL
+        run: python -m shoplens.warehouse --engine postgres && python -m shoplens.run --engine postgres --out /tmp/pg
+      - name: Both engines return identical results
+        run: |
+          for f in results/*.csv; do
+            diff <(sort "$f") <(sort "/tmp/pg/$(basename "$f")") > /dev/null || { echo "differs: $f"; exit 1; }
+          done
+          echo "all 20 result files identical on DuckDB and PostgreSQL"
+      - name: Pinned headline numbers
+        run: pytest -q tests/test_full_data.py
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: python, javascript
+      - uses: github/codeql-action/analyze@v3

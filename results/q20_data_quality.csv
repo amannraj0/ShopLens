@@ -1,0 +1,12 @@
+check_name,severity,failing_rows
+orders without a customer,error,0
+items pointing at a missing order,error,0
+items pointing at a missing seller,error,0
+fct_orders row count differs from raw,error,0
+more than one review row per order in stg_reviews,error,0
+negative prices or freight,error,0
+delivered before purchase,error,0
+payments differ from GMV by more than R$1 (valid orders),info,319
+delivered orders with no delivery date,info,8
+valid orders with no items,info,8
+orders with no review,info,768

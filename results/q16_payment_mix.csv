@@ -1,0 +1,12 @@
+payment_type,installments,orders,orders_pct,aov
+credit_card,1 (paid in full),23674,24.18,100.85
+credit_card,2-3,22344,22.82,135.33
+boleto,1 (paid in full),19477,19.89,144.67
+credit_card,4-6,15922,16.26,182.11
+credit_card,7+,11951,12.21,334.65
+voucher,1 (paid in full),2830,2.89,107.67
+debit_card,1 (paid in full),1512,1.54,140.36
+voucher,2-3,141,0.14,204.82
+voucher,4-6,45,0.05,224.58
+voucher,7+,12,0.01,358.05
+boleto,7+,2,0.0,106.28
